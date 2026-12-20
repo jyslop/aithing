@@ -1,0 +1,319 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>VAE Animation Generator</title><script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script>try{var t=localStorage.getItem('vaeTheme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+:root{--ac:#1e6bbf;--ac2:#3a9fd4;--tx:#0d2040;--mu:#4a6a90;--r:6px;--gl:linear-gradient(180deg,rgba(255,255,255,.82),rgba(200,222,248,.68) 50%,rgba(170,205,242,.6) 51%,rgba(190,218,248,.65));box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%}
+body{background:linear-gradient(160deg,#c8d8f0,#a0bce0 40%,#7aaad4);background-attachment:fixed;color:var(--tx);font:12px 'Segoe UI',Tahoma,Geneva,sans-serif;display:flex;flex-direction:column}
+header{padding:8px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(190,220,248,.8) 49%,rgba(140,190,240,.72) 50%,rgba(170,210,248,.78));border-bottom:1px solid #fff9;box-shadow:0 2px 8px #3c78c840,inset 0 1px #fffe}
+h1{font-size:13px;letter-spacing:.04em;color:#0d2e5a;text-shadow:0 1px #fffc}
+.pill{background:linear-gradient(180deg,#4a9fe8,#1a6bbf 50%,#1558a8 51%,#2878d0);color:#fff;font-size:9px;padding:2px 9px;border-radius:99px;letter-spacing:.08em;font-weight:700;border:1px solid #fff6;box-shadow:0 1px 3px #0004,inset 0 1px #fff6;text-shadow:0 1px 1px #0006}
+.pill.cy{background:linear-gradient(180deg,#40c8e8,#1090c0 50%,#0878a8 51%,#20a0d8)}.pill.gr{background:linear-gradient(180deg,#70c070,#28882a 50%,#1a6e1c 51%,#30a030)}
+.dot{width:10px;height:10px;border-radius:50%;background:#9ab;border:1px solid #fff;box-shadow:0 0 3px #0003}.dot.on{background:#3c3;box-shadow:0 0 8px #3c3}.dot.run{background:#fa2;box-shadow:0 0 8px #fa2}
+.app{display:grid;grid-template-columns:310px 1fr 270px;flex:1;min-height:0;overflow:hidden}
+@media(max-width:900px){.app{grid-template-columns:1fr;overflow:auto}}
+.panel{display:flex;flex-direction:column;min-height:0;overflow:hidden;border-right:1px solid #fff8;background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(220,235,252,.45));backdrop-filter:blur(12px)}
+.scroll{overflow-y:auto;flex:1;padding:12px}
+.ph{padding:7px 12px;font-size:9px;font-weight:700;letter-spacing:.14em;color:#1a4878;text-transform:uppercase;text-shadow:0 1px #fffc;background:var(--gl);border-bottom:1px solid #fff9}
+.tabs{display:flex;background:var(--gl);border-bottom:1px solid #fff9}
+.tabs button{flex:1;padding:8px 2px;border:0;border-right:1px solid #fff8;background:none;font:700 10px inherit;font-family:inherit;color:#1a4878;letter-spacing:.06em;cursor:pointer;text-shadow:0 1px #fffc}
+.tabs button.on{background:linear-gradient(180deg,#5aabf0,#1e78d8 48%,#155cb8 49%,#2878d8);color:#fff;text-shadow:0 1px 1px #0005}
+.tab{display:none}.tab.on{display:block}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 12px;border-radius:var(--r);border:1px solid #fff9;border-bottom-color:#5082c880;font:600 11px inherit;font-family:inherit;cursor:pointer;width:100%;margin-bottom:6px;position:relative;overflow:hidden;color:#fff;text-shadow:0 1px 1px #0004;box-shadow:0 2px 4px #0003,inset 0 1px #fff9;transition:filter .12s,transform .1s}
+.btn::after{content:'';position:absolute;inset:0 0 50% 0;background:linear-gradient(180deg,#fff7,#fff1);pointer-events:none}
+.btn:hover:not(:disabled){filter:brightness(1.08)}.btn:active{transform:scale(.97)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.pr{background:linear-gradient(180deg,#5aabf0,#1e78d8 48%,#155cb8 49%,#2878d8)}.cy{background:linear-gradient(180deg,#50d0f0,#18a8d8 48%,#0888b8 49%,#20b0e0)}
+.gh{background:linear-gradient(180deg,#fffd,rgba(210,228,250,.65) 48%,rgba(180,210,245,.55) 49%,rgba(200,222,250,.65));color:var(--ac);text-shadow:none}
+.dg{background:linear-gradient(180deg,#f07070,#d02020 48%,#b01010 49%,#d83030)}.am{background:linear-gradient(180deg,#f8d060,#e09010 48%,#c07808 49%,#e8a820);color:#3a2000;text-shadow:0 1px #ffdc6480}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.row2 .btn{margin-bottom:0}
+.field{margin-bottom:11px}.field>label{display:block;font-size:9px;color:#2a5080;margin-bottom:3px;letter-spacing:.09em;text-transform:uppercase;font-weight:700;text-shadow:0 1px #fffb}
+.row{display:flex;gap:8px;align-items:center}.row input{flex:1;accent-color:var(--ac);min-width:0}
+.val{color:var(--ac);font-weight:700;min-width:42px;text-align:right;text-shadow:0 1px #fffb}
+.chk{display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer}.chk input{accent-color:var(--ac)}
+.field input:disabled{opacity:.45}
+.drop{border:2px dashed #508cd273;border-radius:var(--r);padding:16px 12px;text-align:center;cursor:pointer;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(200,225,252,.35));margin-bottom:10px;color:var(--mu);font-size:10px;line-height:1.6;box-shadow:inset 0 1px 3px #3c6eba1a}
+.drop:hover,.drop.over{border-color:var(--ac2);box-shadow:0 0 10px #50a0ff40}.drop strong{color:var(--ac)}.drop input{display:none}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px}
+.th{position:relative;aspect-ratio:1;border-radius:4px;overflow:hidden;border:1px solid #fffb;box-shadow:0 1px 4px #3c6eba33}
+canvas.px{width:100%;height:100%;display:block;image-rendering:pixelated}
+.th .rm{position:absolute;top:2px;right:2px;width:15px;height:15px;font-size:10px;line-height:1;border:1px solid #fff5;border-radius:3px;background:linear-gradient(180deg,#dc3c3ce6,#a01414e6);color:#fff;cursor:pointer;display:none}.th:hover .rm{display:block}
+.foot{padding:10px 12px;border-top:1px solid #fff9;background:var(--gl)}
+.bar{height:12px;border-radius:99px;overflow:hidden;border:1px solid #6496d266;background:linear-gradient(180deg,rgba(180,210,240,.6),rgba(200,225,252,.8));box-shadow:inset 0 1px 3px #3c6eba33;margin:4px 0}
+.fill{height:100%;width:0;border-radius:99px;transition:width .3s;background:linear-gradient(180deg,#70c8f8,#2890e8 48%,#1070c8 49%,#3098f0);box-shadow:inset 0 1px #fff8,0 0 6px #50a0ff66}
+.pl{display:flex;justify-content:space-between;font-size:9px;color:var(--mu);font-weight:600}
+#spark{width:100%;height:34px;display:block;border:1px solid #6496d255;border-radius:var(--r);background:#f0f6ffcc;margin-bottom:6px}
+.log{height:84px;overflow-y:auto;border:1px solid #6496d266;border-radius:var(--r);padding:6px;font:9.5px/1.6 'Courier New',monospace;color:var(--mu);background:linear-gradient(180deg,#f0f6ffd9,#dcebfcbf)}
+.log .ts{color:#a0b8d0;margin-right:6px}.info{color:#1878c0}.ok{color:#18a040}.err{color:#c02020}.warn{color:#c07010}
+.center{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;overflow-y:auto;min-height:0}
+.frame{position:relative;border-radius:10px;overflow:hidden;background:#0a1828;box-shadow:0 0 0 1px #fffc,0 0 0 2px #508cdc80,0 8px 32px #2864c859,0 2px 8px #0000004d}
+.frame::before{content:'';position:absolute;inset:0 0 60% 0;background:linear-gradient(180deg,#ffffff2e,transparent);z-index:1;pointer-events:none}
+#mainCanvas{display:block;width:288px;height:288px;max-width:80vw;max-height:80vw;image-rendering:pixelated}
+.lab{position:absolute;bottom:6px;right:8px;z-index:2;font-size:9px;color:#fffc;text-shadow:0 1px 2px #000}
+.wide{width:100%;max-width:520px}
+.tr{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center}.tr .btn{margin:0}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px 12px}
+.lgrid label{font-size:9px;color:#2a5080;font-weight:700;display:flex;justify-content:space-between}.lgrid input{width:100%;accent-color:var(--ac)}
+.stat{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #fff8;font-size:10px}.stat .k{color:var(--mu)}.stat .v{font-weight:700;color:var(--ac)}
+.gg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.gm{aspect-ratio:1;border-radius:4px;overflow:hidden;border:1px solid #fffb;cursor:pointer;box-shadow:0 1px 4px #3c6eba33}.gm:hover{box-shadow:0 0 8px #50a0ff99}
+hr{border:0;border-top:1px solid #fff9;border-bottom:1px solid #5082c826;margin:12px 0}
+small{display:block;color:var(--mu);font-size:9.5px;line-height:1.5;margin-bottom:8px}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-track{background:#b4d2f04d;border-radius:99px}::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#90c0e8,#5090c8);border-radius:99px;border:1px solid #fff8}
+#themeBtn{margin-left:auto;cursor:pointer;font-family:inherit}
+:root[data-theme=dark]{--ac:#6fb4ff;--ac2:#4aa8e8;--tx:#dbe8fa;--mu:#8fa8c8;--gl:linear-gradient(180deg,rgba(62,84,118,.92),rgba(36,50,76,.92) 50%,rgba(26,38,60,.96) 51%,rgba(32,46,70,.96));color-scheme:dark}
+[data-theme=dark] body{background:linear-gradient(160deg,#0a1220,#0f1b32 45%,#15264a)}
+[data-theme=dark] header{background:linear-gradient(180deg,rgba(44,62,92,.95),rgba(26,38,60,.95) 49%,rgba(20,30,50,.95) 50%,rgba(24,36,58,.95));border-bottom:1px solid #ffffff1a;box-shadow:0 2px 8px #0008,inset 0 1px #ffffff14}
+[data-theme=dark] h1{color:#cfe2fb;text-shadow:none}
+[data-theme=dark] .panel{background:linear-gradient(180deg,rgba(22,32,52,.88),rgba(14,22,38,.85));border-right:1px solid #ffffff14}
+[data-theme=dark] .ph,[data-theme=dark] .tabs button{color:#9fc2ee;text-shadow:none;border-color:#ffffff14}
+[data-theme=dark] .ph,[data-theme=dark] .tabs,[data-theme=dark] .foot{border-color:#ffffff14}
+[data-theme=dark] .tabs button.on{color:#fff;text-shadow:0 1px 1px #0005}
+[data-theme=dark] .gh{background:linear-gradient(180deg,rgba(70,92,128,.55),rgba(44,60,90,.6) 48%,rgba(34,48,76,.65) 49%,rgba(40,56,86,.6));color:var(--ac);border-color:#ffffff22}
+[data-theme=dark] .drop{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border-color:#6fb4ff66;box-shadow:none}
+[data-theme=dark] .field>label,[data-theme=dark] .lgrid label{color:#9fc2ee;text-shadow:none}
+[data-theme=dark] .val{text-shadow:none}
+[data-theme=dark] .stat{border-bottom-color:#ffffff14}
+[data-theme=dark] .log,[data-theme=dark] #spark{background:#0b1424;border-color:#ffffff1f;box-shadow:inset 0 1px 3px #0008}
+[data-theme=dark] .log .ts{color:#5a7494}[data-theme=dark] .info{color:#6fb4ff}[data-theme=dark] .ok{color:#4cd47a}[data-theme=dark] .err{color:#ff7b7b}[data-theme=dark] .warn{color:#f0b04a}
+[data-theme=dark] .bar{background:rgba(0,0,0,.35);border-color:#ffffff1f;box-shadow:inset 0 1px 3px #0008}
+[data-theme=dark] .th,[data-theme=dark] .gm{border-color:#ffffff22;box-shadow:0 1px 4px #0008}
+[data-theme=dark] hr{border-top-color:#ffffff1a;border-bottom-color:transparent}
+[data-theme=dark] ::-webkit-scrollbar-track{background:#ffffff0d}
+[data-theme=dark] ::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#456a9a,#2c4a74);border-color:#ffffff22}
+[data-theme=dark] .frame{box-shadow:0 0 0 1px #ffffff26,0 0 0 2px #508cdc66,0 8px 32px #0009}
+</style></head><body>
+<header><div id="dot" class="dot"></div><h1>VAE ANIMATION GENERATOR</h1><span class="pill">GIF → LATENT × TIME</span><span class="pill cy" id="resTag">24×24 RGB</span><span class="pill gr" id="ready" style="display:none">model ready</span><button class="pill" id="themeBtn" title="Toggle dark mode"></button></header>
+<div class="app">
+<div class="panel">
+ <div class="tabs" id="tabs"></div>
+ <div class="scroll">
+  <div class="tab" id="t-Data">
+   <div class="drop" id="drop"><input type="file" id="file" accept="image/gif,image/*" multiple><div style="font-size:24px">🎞</div><strong>Drop GIFs here</strong><br>or click to browse<br>Frames are sampled to T and resized</div>
+   <div class="grid4" id="clips"></div><button class="btn dg" id="clearBtn">Clear all clips</button>
+  </div>
+  <div class="tab" id="t-Model"><small>Architecture is locked once a model exists. Reset to change it.</small></div>
+  <div class="tab" id="t-Train"></div>
+  <div class="tab" id="t-Perf"><small>Playback and sampling options apply instantly. Lower the UI time slice for a smoother page, raise it for faster training.</small></div>
+ </div>
+ <div class="foot">
+  <div class="row2" style="margin-bottom:6px"><button class="btn pr" id="trainBtn" disabled>▶ Train VAE</button><button class="btn gh" id="stopBtn" disabled>⏹ Stop</button></div>
+  <button class="btn dg" id="resetBtn" style="margin-bottom:6px">↺ Reset Model</button>
+  <div class="row2" style="margin-bottom:4px"><button class="btn cy" id="mSave" disabled title="Download weights, settings, clips and loss history as a .vaemodel file">💾 Save Model</button><button class="btn gh" id="mLoad" title="Restore a .vaemodel file">📂 Load Model</button></div>
+  <label class="chk" style="margin-bottom:8px;font-size:10px" title="Needed only for a perfectly seamless Continue Tuning. Makes the file about 3× larger."><input type="checkbox" id="mAdam"><span>Include optimizer state (3× larger)</span></label>
+  <input type="file" id="mFile" accept=".vaemodel" style="display:none">
+  <div class="pl"><span id="epLab">Epoch 0 / 0</span><span id="lossLab">Loss: —</span></div><div class="bar"><div class="fill" id="fill"></div></div>
+  <canvas id="spark" width="280" height="34"></canvas><div class="log" id="log"></div>
+ </div>
+</div>
+<div class="center">
+ <div class="frame"><canvas id="mainCanvas" width="24" height="24"></canvas><div class="lab" id="mainLab">—</div></div>
+ <div class="wide tr"><button class="btn gh" id="playBtn">⏸ Pause</button><div class="field" style="margin:0"><label>Time τ · scrub when paused</label><input type="range" id="scrub" min="0" max="1" step="0.001" value="0" style="width:100%;accent-color:var(--ac)"></div></div>
+ <div class="wide"><div class="ph" style="margin-bottom:10px;border:0;background:none;padding:0">Latent space · <span id="dimLab">8</span> dims</div><div class="lgrid" id="lgrid"></div></div>
+ <div class="wide row2"><button class="btn am" id="rndBtn">🎲 Random</button><button class="btn cy" id="intBtn">⟷ Interpolate</button><button class="btn cy" id="infBtn" style="margin-top:6px">∞ Infinite</button><button class="btn gh" id="saveBtn" style="margin-top:6px">⬇ Export GIF</button></div>
+  <div class="wide"><div class="field" style="margin:0"><label style="display:flex;justify-content:space-between"><span>Rate of change · interpolate / ∞</span><span id="rateVal">1.00×</span></label><input type="range" id="rateSl" min="0.1" max="5" step="0.05" value="1" style="width:100%;accent-color:var(--ac)"></div></div>
+</div>
+<div class="panel" style="border:0">
+ <div class="ph">Generated Gallery</div>
+ <div class="scroll">
+  <div class="stat"><span class="k">Model Status</span><span class="v" id="sSt">Untrained</span></div>
+  <div class="stat"><span class="k">Training Clips</span><span class="v" id="sCl">0</span></div>
+  <div class="stat"><span class="k">Parameters</span><span class="v" id="sPa">—</span></div>
+  <div class="stat"><span class="k">Last Loss</span><span class="v" id="sLo">—</span></div>
+  <div class="stat"><span class="k">KL Loss</span><span class="v" id="sKL">—</span></div>
+  <div class="stat"><span class="k">Recon Loss</span><span class="v" id="sRe">—</span></div>
+  <div class="stat"><span class="k">Speed</span><span class="v" id="sSp">—</span></div>
+  <hr><button class="btn pr" id="genBtn" disabled>⚡ Generate Samples</button><div class="gg" id="gg"></div>
+  <hr><div class="ph" style="margin:0 -12px 10px">Reconstruction</div>
+  <div class="drop" id="rdrop" style="padding:12px"><input type="file" id="rfile" accept="image/gif,image/*"><strong>Drop test GIF</strong></div>
+  <div class="row2"><div><small style="text-align:center;margin:0 0 3px">ORIGINAL</small><div class="gm" style="cursor:default"><canvas class="px" id="rO" width="24" height="24"></canvas></div></div><div><small style="text-align:center;margin:0 0 3px">RECONSTRUCTED</small><div class="gm" style="cursor:default"><canvas class="px" id="rR" width="24" height="24"></canvas></div></div></div>
+ </div>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id),V={},LOCK=['dim','hid','dhid','res','T','K','init'];
+const S=[['Model','dim','Latent dimensions',2,32,1,8],['Model','hid','Encoder hidden',64,512,64,256],['Model','dhid','Decoder hidden',64,512,64,256],['Model','res','Frame resolution (px)',16,48,8,24],['Model','T','Clip frames T',4,16,1,8],['Model','K','Time Fourier bands',0,6,1,2],['Model','init','Init scale',.1,2,.1,1],
+['Train','epochs','Epochs',10,3000,10,400],['Train','gpu','Use GPU (WebGL)',0,0,0,false],['Train','bs','Batch size',1,128,1,2],['Train','lr','Learning rate',.0005,.02,.0005,.003],['Train','beta','KL weight β (relative to recon)',0,1,.005,.01],['Train','warm','β warm-up epochs',0,200,1,20],['Train','decay','LR decay per 100 ep',.5,1,.01,1],['Train','wd','Weight decay',0,.01,.0005,0],['Train','clip','Gradient clip (norm)',.1,5,.1,1],['Train','aug','Random horizontal flip (hurts tiny datasets)',0,0,0,false],
+['Perf','slice','UI time slice (ms)',4,100,2,16],['Perf','prev','Preview every N epochs',1,50,1,5],['Perf','logN','Log every N epochs',1,50,1,10],['Perf','fps','Playback FPS',1,30,1,12],['Perf','outN','Output frames',4,48,1,16],['Perf','temp','Sampling temperature',0,2,.05,1],['Perf','gn','Gallery samples',4,16,1,8],['Perf','pp','Ping-pong playback',0,0,0,false],['Perf','xfps','Export FPS',1,30,1,12],['Perf','xs','Export scale ×',1,8,1,4],['Perf','post','Sample near training clips',0,0,0,true]];
+for(const t of ['Data','Model','Train','Perf']){const b=document.createElement('button');b.textContent=t.toUpperCase();b.onclick=()=>{document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id=='t-'+t));[...$('tabs').children].forEach(e=>e.classList.toggle('on',e===b))};$('tabs').appendChild(b)}
+$('tabs').children[0].click();
+for(const[tab,id,lab,mn,mx,st,df]of S){const f=document.createElement('div');f.className='field';V[id]=df;
+ if(typeof df=='boolean'){f.innerHTML=`<label class="chk"><input type="checkbox" id="p_${id}" ${df?'checked':''}><span>${lab}</span></label>`;f.querySelector('input').oninput=e=>V[id]=e.target.checked}
+ else{const dp=(String(st).split('.')[1]||'').length;f.innerHTML=`<label>${lab}</label><div class="row"><input type="range" id="p_${id}" min="${mn}" max="${mx}" step="${st}" value="${df}"><span class="val">${df.toFixed(dp)}</span></div>`;
+  f.querySelector('input').oninput=e=>{V[id]=+e.target.value;f.querySelector('.val').textContent=V[id].toFixed(dp);if(id=='dim'&&!M){buildSliders(V.dim)}if(id=='res'&&!M)setRes(V.res);if(id=='outN'&&M&&M.ready&&Z)show(Z)}}
+ $('t-'+tab).appendChild(f)}
+const randn=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*v)},clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),relu=a=>a.map(v=>v>0?v:0),yieldUI=()=>new Promise(r=>setTimeout(r));
+function log(m,c='info'){const d=new Date(),l=document.createElement('div');l.innerHTML=`<span class="ts">${d.toTimeString().slice(0,8)}</span><span class="${c}"></span>`;l.lastChild.textContent=m;$('log').appendChild(l);$('log').scrollTop=1e9}
+// ── Dense layer with Adam ──
+class L{constructor(i,o,s){this.i=i;this.o=o;const n=i*o,a=Math.sqrt(2/i)*s;this.W=new Float32Array(n).map(()=>randn()*a);this.b=new Float32Array(o);this.gW=new Float32Array(n);this.gb=new Float32Array(o);this.mW=new Float32Array(n);this.vW=new Float32Array(n);this.mb=new Float32Array(o);this.vb=new Float32Array(o)}
+ f(x){const y=new Float32Array(this.o),W=this.W,I=this.i;for(let o=0;o<this.o;o++){let s=this.b[o];const r=o*I;for(let i=0;i<I;i++)s+=W[r+i]*x[i];y[o]=s}return y}
+ bk(x,dy){const dx=new Float32Array(this.i),W=this.W,g=this.gW,I=this.i;for(let o=0;o<this.o;o++){const d=dy[o];if(!d)continue;this.gb[o]+=d;const r=o*I;for(let i=0;i<I;i++){g[r+i]+=d*x[i];dx[i]+=W[r+i]*d}}return dx}
+ step(lr,bs,wd,clip,t){let n=0;for(const v of this.gW)n+=v*v;for(const v of this.gb)n+=v*v;n=Math.sqrt(n)/bs;const sc=(n>clip?clip/n:1)/bs,c1=1-.9**t,c2=1-.999**t;
+  const up=(p,g,m,v)=>{for(let j=0;j<p.length;j++){const q=g[j]*sc;m[j]=.9*m[j]+.1*q;v[j]=.999*v[j]+.001*q*q;p[j]-=lr*(m[j]/c1/(Math.sqrt(v[j]/c2)+1e-8)+wd*p[j]);g[j]=0}};up(this.W,this.gW,this.mW,this.vW);up(this.b,this.gb,this.mb,this.vb)}}
+// ── State ──
+let clips=[],M=null,Z=null,training=false,stop=false,playing=true,anims=[],lossH=[],dec=null,dirty=true,lastI=-1,tick=0,pz=null;
+const mctx=$('mainCanvas').getContext('2d'),tfeat=(tau,K)=>{const f=[2*tau-1];for(let k=1;k<=K;k++)f.push(Math.sin(6.2832*k*tau),Math.cos(6.2832*k*tau));return f};
+function setRes(r){for(const id of['mainCanvas','rO','rR'])$(id).width=$(id).height=r;$('resTag').textContent=`${r}×${r} RGB`}
+function paint(ctx,a,r){const im=ctx.createImageData(r,r);for(let i=0;i<r*r;i++){im.data[i*4]=a[i*3]*255;im.data[i*4+1]=a[i*3+1]*255;im.data[i*4+2]=a[i*3+2]*255;im.data[i*4+3]=255}ctx.putImageData(im,0,0)}
+function addAnim(canvas,n,draw,grp){const a={ctx:canvas.getContext('2d'),n,draw,grp,el:canvas};anims.push(a);draw(a.ctx,0)}
+// ── GIF decode (WebCodecs ImageDecoder) ──
+async function decodeGif(file){if(!('ImageDecoder' in window))throw Error('ImageDecoder unsupported in this browser');const d=new ImageDecoder({data:await file.arrayBuffer(),type:file.type||'image/gif'});await d.tracks.ready;const n=d.tracks.selectedTrack.frameCount,cap=Math.min(n,64),c=document.createElement('canvas');c.width=c.height=48;const x=c.getContext('2d',{willReadFrequently:true}),fr=[];
+ for(let k=0;k<cap;k++){const{image}=await d.decode({frameIndex:Math.floor(k*n/cap)});x.drawImage(image,0,0,48,48);image.close();fr.push(x.getImageData(0,0,48,48).data.slice())}return fr}
+function tensor(fr,T,res){const P=res*res*3,x=new Float32Array(T*P),n=fr.length,q=48/res;for(let t=0;t<T;t++){const s=fr[Math.round(t*(n-1)/Math.max(T-1,1))];for(let y=0;y<res;y++){const y0=Math.floor(y*q),y1=Math.max(y0+1,Math.floor((y+1)*q));for(let c=0;c<res;c++){const x0=Math.floor(c*q),x1=Math.max(x0+1,Math.floor((c+1)*q)),d=t*P+(y*res+c)*3;let r=0,g=0,b=0,k=0;for(let yy=y0;yy<y1;yy++)for(let xx=x0;xx<x1;xx++){const o=(yy*48+xx)*4;r+=s[o];g+=s[o+1];b+=s[o+2];k++}x[d]=r/k/255;x[d+1]=g/k/255;x[d+2]=b/k/255}}}return x}
+function flipX(x,T,res){const o=new Float32Array(x.length);for(let t=0;t<T;t++)for(let y=0;y<res;y++)for(let c=0;c<res;c++){const a=((t*res+y)*res+c)*3,b=((t*res+y)*res+res-1-c)*3;o[b]=x[a];o[b+1]=x[a+1];o[b+2]=x[a+2]}return o}
+async function addFiles(files){for(const f of files){if(/\.vaemodel$/i.test(f.name)){await loadModel(f);continue}if(!f.type.startsWith('image/'))continue;try{const fr=await decodeGif(f),clip={fr},th=document.createElement('div'),cv=document.createElement('canvas');th.className='th';cv.className='px';cv.width=cv.height=48;th.appendChild(cv);const rm=document.createElement('button');rm.className='rm';rm.textContent='×';rm.onclick=e=>{e.stopPropagation();clips.splice(clips.indexOf(clip),1);anims=anims.filter(a=>a.el!==cv);th.remove();upd()};th.appendChild(rm);$('clips').appendChild(th);th.style.cursor='pointer';th.title='Click: show model reconstruction of this clip';th.onclick=()=>{if(M&&M.ready){const c=M.c;setZ(M.mu.f(relu(M.enc.f(tensor(fr,c.T,c.res)))))}else log('Train first.','warn')};clips.push(clip);addAnim(cv,fr.length,(x,i)=>x.putImageData(new ImageData(fr[i],48,48),0,0),'clip');log(`${f.name}: ${fr.length} frames`,'ok')}catch(e){log(`${f.name}: ${e.message}`,'err')}}upd()}
+function upd(){$('sCl').textContent=clips.length;$('trainBtn').disabled=!clips.length||training}
+// ── Model ──
+function paramCount(){const D=V.dim,F=1+2*V.K,P=V.res*V.res*3;return V.T*P*V.hid+V.hid*D*2+(D+F)*V.dhid+V.dhid*P}
+function build(){const n=paramCount();if(1 > 2){log(`Model too large (${(n/1e6).toFixed(0)}M params). Lower T, resolution or hidden size.`,'err');return false}
+ const c={D:V.dim,H:V.hid,Hd:V.dhid,res:V.res,T:V.T,K:V.K,F:1+2*V.K};c.P=c.res*c.res*3;
+ M={c,enc:new L(c.T*c.P,c.H,V.init),mu:new L(c.H,c.D,.1),lv:new L(c.H,c.D,.1),d1:new L(c.D+c.F,c.Hd,V.init),d2:new L(c.Hd,c.P,V.init),t:0,ep:0,ready:false};M.lv.b.fill(-1);
+ setRes(c.res);LOCK.forEach(id=>$('p_'+id).disabled=true);$('sPa').textContent=n>1e6?(n/1e6).toFixed(2)+'M':(n/1e3).toFixed(1)+'k';buildSliders(c.D);log(`Built model: ${$('sPa').textContent} params`,'ok');return true}
+// Lazy decoder: the z-dependent half of layer 1 is computed once; each frame is decoded on demand and cached.
+function makeDec(z,N){const c=M.c,D=c.D,F=c.F,Hd=c.Hd,P=c.P,I=D+F,W1=M.d1.W,b1=M.d1.b,W2=M.d2.W,b2=M.d2.b,zp=new Float32Array(Hd),h=new Float32Array(Hd),cache=new Array(N);
+ for(let o=0;o<Hd;o++){let a=b1[o];const r=o*I;for(let i=0;i<D;i++)a+=W1[r+i]*z[i];zp[o]=a}
+ const f=k=>{let out=cache[k];if(out)return out;const tv=tfeat(N>1?k/(N-1):0,c.K);
+  for(let o=0;o<Hd;o++){let a=zp[o];const r=o*I+D;for(let j=0;j<F;j++)a+=W1[r+j]*tv[j];h[o]=a>0?a:0}
+  out=new Float32Array(P);for(let p=0;p<P;p++){let a=b2[p];const r=p*Hd;for(let k2=0;k2<Hd;k2++)a+=W2[r+k2]*h[k2];out[p]=1/(1+Math.exp(-a))}
+  return cache[k]=out};f.n=N;return f}
+function decodeClip(z,N){const d=makeDec(z,N);return Array.from({length:N},(_,k)=>d(k))}
+function sample(x,beta){const c=M.c,pre=M.enc.f(x),h=relu(pre),mu=M.mu.f(h),lv=M.lv.f(h),eps=new Float32Array(c.D),sd=new Float32Array(c.D),z=new Float32Array(c.D),N=c.T*c.P,dz=new Float32Array(c.D);
+ for(let i=0;i<c.D;i++){eps[i]=randn();sd[i]=Math.exp(.5*clamp(lv[i],-10,10));z[i]=mu[i]+sd[i]*eps[i]}
+ let rec=0;for(let t=0;t<c.T;t++){const inp=new Float32Array(c.D+c.F);inp.set(z);inp.set(tfeat(c.T>1?t/(c.T-1):0,c.K),c.D);const a=M.d1.f(inp),ah=relu(a),o=M.d2.f(ah),dO=new Float32Array(c.P);
+  for(let j=0;j<c.P;j++){const p=1/(1+Math.exp(-o[j])),d=p-x[t*c.P+j];rec+=d*d;dO[j]=2*d/c.P*p*(1-p)}
+  const dah=M.d2.bk(ah,dO);for(let k=0;k<c.Hd;k++)if(a[k]<=0)dah[k]=0;const di=M.d1.bk(inp,dah);for(let i=0;i<c.D;i++)dz[i]+=di[i]}
+ let kl=0;const dmu=new Float32Array(c.D),dlv=new Float32Array(c.D);for(let i=0;i<c.D;i++){const l=clamp(lv[i],-10,10),e=Math.exp(l);kl+=-.5*(1+l-mu[i]*mu[i]-e);dmu[i]=dz[i]+beta*mu[i]/c.P;dlv[i]=dz[i]*.5*eps[i]*sd[i]+beta*.5*(e-1)/c.P}
+ const dh=M.mu.bk(h,dmu),d2=M.lv.bk(h,dlv);for(let k=0;k<c.H;k++)dh[k]=pre[k]>0?dh[k]+d2[k]:0;M.enc.bk(x,dh);return{rec:rec/N,kl}}
+const GPU={ok:false,why:'TensorFlow.js not loaded'},lay=['enc','mu','lv','d1','d2'];
+async function gpuProbe(){try{if(typeof tf=='undefined')throw Error('TensorFlow.js failed to load');if(!await tf.setBackend('webgl'))throw Error('WebGL unavailable');await tf.ready();GPU.ok=true}catch(e){GPU.why=e.message}
+ const cb=$('p_gpu');cb.disabled=!GPU.ok;const h=document.createElement('small');h.style.marginTop='4px';h.textContent=GPU.ok?'WebGL via TensorFlow.js. Helps most with larger batch sizes and hidden layers; tiny models can be faster on CPU. Weights sync back for generation.':'GPU unavailable: '+GPU.why+'. Training will use the CPU.';cb.closest('.field').appendChild(h);log(GPU.ok?'GPU (WebGL) available. Optional in Train tab.':'GPU unavailable: '+GPU.why,GPU.ok?'ok':'warn')}
+function gInit(){const G={c:M.c,w:{},opt:tf.train.adam(V.lr,.9,.999,1e-8)};for(const k of lay){const l=M[k];G.w[k]={W:tf.variable(tf.tidy(()=>tf.tensor(l.W,[l.o,l.i]).transpose())),b:tf.variable(tf.tensor(l.b))}}log('Training on GPU ('+tf.getBackend()+')','info');return G}
+function gSync(G){for(const k of lay){const l=M[k],t=tf.transpose(G.w[k].W);l.W.set(t.dataSync());t.dispose();l.b.set(G.w[k].b.dataSync())}}
+function gFree(G){for(const k of lay){G.w[k].W.dispose();G.w[k].b.dispose()}G.opt.dispose()}
+function gstep(G,xs,lr,beta){const c=G.c,B=xs.length,w=G.w,buf=new Float32Array(B*c.T*c.P);G.opt.learningRate=lr;xs.forEach((x,i)=>buf.set(x,i*x.length));let R,K;
+ tf.tidy(()=>{const X=tf.tensor2d(buf,[B,c.T*c.P]),tfe=tf.tensor2d(Array.from({length:c.T},(_,t)=>tfeat(c.T>1?t/(c.T-1):0,c.K))),lin=(x,k)=>tf.add(tf.matMul(x,w[k].W),w[k].b);
+  const{grads}=tf.variableGrads(()=>{const h=tf.relu(lin(X,'enc')),mu=lin(h,'mu'),lv=tf.clipByValue(lin(h,'lv'),-10,10),z=tf.add(mu,tf.mul(tf.exp(tf.mul(lv,.5)),tf.randomNormal([B,c.D]))),
+   inp=tf.concat([tf.reshape(tf.tile(tf.expandDims(z,1),[1,c.T,1]),[B*c.T,c.D]),tf.tile(tfe,[B,1])],1),o=tf.sigmoid(lin(tf.relu(lin(inp,'d1')),'d2')),
+   r=tf.mean(tf.squaredDifference(o,tf.reshape(X,[B*c.T,c.P]))),kk=tf.mean(tf.mul(-.5,tf.sub(tf.sub(tf.add(1,lv),tf.square(mu)),tf.exp(lv))));const ks=tf.mul(kk,c.D);R=tf.keep(r);K=tf.keep(ks);return tf.add(tf.mul(r,c.T),tf.mul(ks,beta/c.P))});
+  const n=tf.sqrt(tf.addN(Object.values(grads).map(g=>tf.sum(tf.square(g))))).dataSync()[0],sc=n>V.clip?V.clip/n:1,sg={};for(const k in grads)sg[k]=tf.mul(grads[k],sc);G.opt.applyGradients(sg)});
+ if(V.wd)for(const k of lay)w[k].W.assign(tf.tidy(()=>w[k].W.mul(1-lr*V.wd)));
+ const out={rec:R.dataSync()[0],kl:K.dataSync()[0]};R.dispose();K.dispose();return out}
+async function train(){if(!clips.length||training)return;if(!M&&!build())return;const c=M.c,X=clips.map(k=>tensor(k.fr,c.T,c.res)),E=V.epochs;stop=false;training=true;
+ $('trainBtn').disabled=true;$('stopBtn').disabled=false;$('mSave').disabled=$('mLoad').disabled=true;$('dot').className='dot run';$('sSt').textContent='Training…';log(`Training ${X.length} clip(s) · ${E} epochs`,'info');pz=pz||Float32Array.from({length:c.D},randn);let t0=performance.now(),eT=performance.now();const G=V.gpu&&GPU.ok?gInit():null;if(G)M.adamStale=true;
+ for(let e=0;e<E&&!stop;e++){const lr=V.lr*V.decay**(M.ep/100),beta=V.beta*(V.warm?Math.min(1,(M.ep+1)/V.warm):1),idx=X.map((_,i)=>i).sort(()=>Math.random()-.5);let sr=0,sk=0,n=0;eT=performance.now();
+  for(let b=0;b<idx.length&&!stop;b+=V.bs){const cnt=Math.min(V.bs,idx.length-b),xs=[];for(let j=0;j<cnt;j++){let x=X[idx[b+j]];if(V.aug&&Math.random()<.5)x=flipX(x,c.T,c.res);xs.push(x)}if(G){const r=gstep(G,xs,lr,beta);sr+=r.rec*cnt;sk+=r.kl*cnt;n+=cnt}else for(const x of xs){const r=sample(x,beta);sr+=r.rec;sk+=r.kl;n++}
+   if(!G){M.t++;for(const l of[M.enc,M.mu,M.lv,M.d1,M.d2])l.step(lr,cnt,V.wd,V.clip,M.t)}if(performance.now()-t0>V.slice){await yieldUI();t0=performance.now()}}
+  M.ep++;const rl=sr/n,kl=sk/n,tot=rl*c.T+beta*kl/c.P;lossH.push(tot);
+  $('epLab').textContent=`Epoch ${e+1} / ${E}`;$('lossLab').textContent=`Loss: ${tot.toFixed(4)}`;$('fill').style.width=(e+1)/E*100+'%';$('sLo').textContent=tot.toFixed(5);$('sKL').textContent=kl.toFixed(5);$('sRe').textContent=rl.toFixed(5);$('sSp').textContent=(n/((performance.now()-eT)/1000)).toFixed(1)+' clips/s';spark();
+  if((e+1)%V.logN==0||!e)log(`Epoch ${e+1}: loss=${tot.toFixed(4)} recon=${rl.toFixed(4)} kl=${kl.toFixed(4)} lr=${lr.toExponential(1)}`,'ok');
+  if((e+1)%V.prev==0||!e){if(G)gSync(G);M.ready=true;show(Z||pz,true)}await yieldUI();t0=performance.now()}
+ if(G){gSync(G);gFree(G)}analyse(X);training=false;M.ready=true;$('dot').className='dot on';$('stopBtn').disabled=true;$('genBtn').disabled=false;$('mSave').disabled=$('mLoad').disabled=false;$('sSt').textContent='Trained ✓';$('ready').style.display='';$('trainBtn').textContent='▶ Continue Tuning';upd();log(stop?'Stopped.':'Training complete!',stop?'warn':'ok');if(!Z)setZ(pz);else show(Z);genBatch()}
+function analyse(X){const c=M.c,mse=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=(a[i]-b[i])**2;return s/a.length},mean=new Float32Array(X[0].length);
+ X.forEach(x=>{for(let i=0;i<x.length;i++)mean[i]+=x[i]/X.length});M.mus=X.map(x=>M.mu.f(relu(M.enc.f(x))));
+ M.mstd=Float32Array.from({length:c.D},(_,d)=>{const m=M.mus.reduce((a,v)=>a+v[d],0)/X.length;return Math.max(.05,Math.sqrt(M.mus.reduce((a,v)=>a+(v[d]-m)**2,0)/X.length))});
+ let rs=0,bs=0;X.forEach((x,k)=>{const f=new Float32Array(x.length);decodeClip(M.mus[k],c.T).forEach((fr,t)=>f.set(fr,t*c.P));rs+=mse(f,x);bs+=mse(mean,x)});rs/=X.length;bs/=X.length;
+ const r=rs/(bs||1e-9);log(`Fit check: recon MSE ${rs.toFixed(5)} vs mean-clip baseline ${bs.toFixed(5)} (ratio ${r.toFixed(2)})`,r<.35?'ok':'warn');
+ if(r>=.35&&X.length>1)log('Ratio near 1 = decoder is ignoring the latent. Lower β, train longer, or raise LR.','warn')}
+function spark(){const g=$('spark').getContext('2d'),w=280,h=34;g.clearRect(0,0,w,h);if(lossH.length<2)return;const mx=Math.max(...lossH),mn=Math.min(...lossH);g.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--ac').trim()||'#1e6bbf';g.lineWidth=1.5;g.beginPath();lossH.forEach((v,i)=>{const x=i/(lossH.length-1)*w,y=h-3-(v-mn)/(mx-mn||1)*(h-6);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}
+// ── Latent / playback ──
+function buildSliders(D){$('dimLab').textContent=D;const g=$('lgrid');g.innerHTML='';for(let i=0;i<D;i++){const d=document.createElement('div');d.innerHTML=`<label><span>z<sub>${i}</sub></span><span id="zv${i}">0.00</span></label><input type="range" id="z${i}" min="-6" max="6" step="0.05" value="0">`;d.querySelector('input').oninput=e=>{$('zv'+i).textContent=(+e.target.value).toFixed(2);if(M&&M.ready){Z=Float32Array.from({length:M.c.D},(_,k)=>+$('z'+k).value);show(Z)}};g.appendChild(d)}}
+function setZ(z){Z=Float32Array.from(z);for(let i=0;i<z.length;i++){const e=$('z'+i);if(e){e.value=clamp(z[i],-6,6);$('zv'+i).textContent=clamp(z[i],-6,6).toFixed(2)}}show(Z)}
+const rndZ=()=>{const D=M.c.D,m=M.mus;if(V.post&&m&&m.length){const a=m[Math.random()*m.length|0],b=m[Math.random()*m.length|0],u=Math.random();return Float32Array.from({length:D},(_,i)=>a[i]*(1-u)+b[i]*u+randn()*V.temp*.15*M.mstd[i])}return Float32Array.from({length:D},()=>randn()*V.temp)};
+function show(z,quiet){if(!M||!M.ready)return;dec=makeDec(z,V.outN);dirty=true}
+let lastT=performance.now(),acc=0;
+function loop(now){requestAnimationFrame(loop);const step=1000/V.fps;acc+=now-lastT;lastT=now;let adv=false;const k=Math.floor(acc/step);if(k){tick+=k;acc-=k*step;adv=true}
+ if(dec&&M){const n=dec.n;let i;if(playing){const p=V.pp?(tick%(2*n-2||1)):tick%n;i=V.pp&&p>=n?2*n-2-p:p;if(adv)$('scrub').value=n>1?i/(n-1):0}else i=Math.round($('scrub').value*(n-1));
+  if(adv||dirty||i!==lastI){paint(mctx,dec(i),M.c.res);$('mainLab').textContent=`t=${(n>1?i/(n-1):0).toFixed(2)} · frame ${i+1}/${n}`;lastI=i;dirty=false}}
+ if(adv)for(const a of anims)a.draw(a.ctx,tick%a.n)}
+requestAnimationFrame(loop);
+$('playBtn').onclick=()=>{playing=!playing;$('playBtn').textContent=playing?'⏸ Pause':'▶ Play'};
+// ── Gallery, interpolation, recon, export ──
+function genBatch(){if(!M||!M.ready)return;anims=anims.filter(a=>a.grp!='gen');$('gg').innerHTML='';for(let i=0;i<V.gn;i++){const z=rndZ(),n=Math.min(V.outN,16),d=makeDec(z,n),w=document.createElement('div'),cv=document.createElement('canvas');w.className='gm';cv.className='px';cv.width=cv.height=M.c.res;w.appendChild(cv);w.onclick=()=>setZ(z);$('gg').appendChild(w);addAnim(cv,n,(x,k)=>paint(x,d(k),M.c.res),'gen')}}
+let itok=0,imode=null;const ib=()=>{$('intBtn').textContent=imode=='once'?'⏹ Stop':'⟷ Interpolate';$('infBtn').textContent=imode=='inf'?'⏹ Stop ∞':'∞ Infinite'};
+const rate=()=>+$('rateSl').value;$('rateSl').oninput=()=>{$('rateVal').textContent=rate().toFixed(2)+'×'};
+async function interp(inf){if(!M||!M.ready)return log('Train first!','warn');const m=inf?'inf':'once';if(imode==m){itok++;imode=null;return ib()}const my=++itok;imode=m;ib();let a=Z||rndZ();do{const b=rndZ();for(let s=0;s<1&&my==itok;){s=Math.min(1,s+rate()/40);const u=s*s*(3-2*s);setZ(a.map((v,i)=>v*(1-u)+b[i]*u));await new Promise(r=>setTimeout(r,60))}a=b}while(inf&&my==itok);if(my==itok){imode=null;ib()}}
+async function recon(f){if(!M||!M.ready)return log('Train the model first!','warn');try{const fr=await decodeGif(f),c=M.c,x=tensor(fr,c.T,c.res),mu=M.mu.f(relu(M.enc.f(x))),rc=decodeClip(mu,c.T);anims=anims.filter(a=>a.grp!='rc');addAnim($('rO'),c.T,(g,k)=>paint(g,x.subarray(k*c.P,(k+1)*c.P),c.res),'rc');addAnim($('rR'),c.T,(g,k)=>paint(g,rc[k],c.res),'rc');log('Reconstruction done. A GIF that was NOT in the training set can only come out as a blend of training clips.','ok')}catch(e){log(e.message,'err')}}
+function gifBytes(fr,r,s,fps){const W=r*s,o=[],w2=v=>o.push(v&255,v>>8&255);o.push(...[...'GIF89a'].map(c=>c.charCodeAt(0)));w2(W);w2(W);o.push(0xF7,0,0);for(let i=0;i<256;i++)o.push(i<216?Math.floor(i/36)*51:0,i<216?Math.floor(i/6)%6*51:0,i<216?i%6*51:0);o.push(0x21,0xFF,11,...[...'NETSCAPE2.0'].map(c=>c.charCodeAt(0)),3,1,0,0,0);
+ for(const f of fr){const ix=new Uint8Array(W*W);for(let y=0;y<W;y++)for(let x=0;x<W;x++){const p=(Math.floor(y/s)*r+Math.floor(x/s))*3;ix[y*W+x]=Math.round(f[p]*5)*36+Math.round(f[p+1]*5)*6+Math.round(f[p+2]*5)}
+  o.push(0x21,0xF9,4,0);w2(Math.round(100/fps));o.push(0,0,0x2C);w2(0);w2(0);w2(W);w2(W);o.push(0,8);const d=lzw(ix);for(let i=0;i<d.length;i+=255){const ch=d.slice(i,i+255);o.push(ch.length,...ch)}o.push(0)}o.push(0x3B);return new Uint8Array(o)}
+function lzw(ix){const out=[];let cur=0,bits=0,size=9,next=258,dict=new Map();const em=(c,n)=>{cur|=c<<bits;bits+=n;while(bits>=8){out.push(cur&255);cur>>=8;bits-=8}};em(256,size);let p=ix[0];
+ for(let i=1;i<ix.length;i++){const c=ix[i],k=p*256+c;if(dict.has(k))p=dict.get(k);else{em(p,size);if(next<4096){dict.set(k,next++);if(next>(1<<size)&&size<12)size++}else{em(256,size);dict.clear();next=258;size=9}p=c}}em(p,size);em(257,size);if(bits>0)out.push(cur&255);return out}
+$('saveBtn').onclick=()=>{if(!dec)return log('Nothing to export yet.','warn');const frames=Array.from({length:dec.n},(_,k)=>dec(k));const a=document.createElement('a');a.download=`vae_${Date.now()}.gif`;a.href=URL.createObjectURL(new Blob([gifBytes(frames,M.c.res,V.xs,V.xfps)],{type:'image/gif'}));a.click();log(`Exported ${frames.length} frames`,'ok')};
+// ── Save / Load model (.vaemodel = 'VAE1' + u32 header length + JSON header + raw binary blobs) ──
+const MLAY=['enc','mu','lv','d1','d2'];
+function saveModel(){
+ if(training)return log('Stop training before saving.','warn');
+ if(!M||!M.ready)return log('Nothing to save yet. Train or load a model first.','warn');
+ const withAdam=$('mAdam').checked&&!M.adamStale;
+ if($('mAdam').checked&&M.adamStale)log('Optimizer state was trained on the GPU and is not available. Saving weights only.','warn');
+ const parts=[];let off=0;
+ const add=ta=>{const o=off;parts.push(ta);off+=ta.byteLength;const pad=(4-off%4)%4;if(pad){parts.push(new Uint8Array(pad));off+=pad}return[o,ta.length]};
+ const arr=a=>a?Array.from(a):null,layers={};
+ for(const k of MLAY){const l=M[k];layers[k]={i:l.i,o:l.o,W:add(l.W),b:add(l.b)};if(withAdam)Object.assign(layers[k],{mW:add(l.mW),vW:add(l.vW),mb:add(l.mb),vb:add(l.vb)})}
+ const clipMeta=clips.map(c=>c.fr.map(f=>add(new Uint8Array(f.buffer,f.byteOffset,f.byteLength))));
+ const nParams=MLAY.reduce((s,k)=>s+M[k].W.length+M[k].b.length,0);
+ const header={format:'vae-animation-generator',version:1,saved:new Date().toISOString(),settings:Object.assign({},V),config:M.c,adamStep:M.t,epochs:M.ep,ready:!!M.ready,paramCount:nParams,hasAdam:withAdam,lossHistory:lossH.slice(),
+  mus:M.mus?M.mus.map(arr):null,mstd:arr(M.mstd),Z:arr(Z),pz:arr(pz),layers,clips:clipMeta,lastStats:{loss:$('sLo').textContent,kl:$('sKL').textContent,recon:$('sRe').textContent}};
+ const enc=new TextEncoder(),hb=enc.encode(JSON.stringify(header)),hlen=hb.length+(4-hb.length%4)%4,hpad=new Uint8Array(hlen);hpad.set(hb);hpad.fill(32,hb.length);
+ const pre=new Uint8Array(8);pre.set(enc.encode('VAE1'),0);new DataView(pre.buffer).setUint32(4,hlen,true);
+ const blob=new Blob([pre,hpad,...parts],{type:'application/octet-stream'}),c=M.c,stamp=new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
+ const a=document.createElement('a');a.download=`vae_D${c.D}_H${c.H}_Hd${c.Hd}_${c.res}px_T${c.T}_ep${M.ep}_${stamp}.vaemodel`;a.href=URL.createObjectURL(blob);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),120000);
+ log(`Saved ${a.download} (${(blob.size/1048576).toFixed(1)} MB, ${(nParams/1e6).toFixed(2)}M params, ${M.ep} epochs${withAdam?', with optimizer state':''})`,'ok');
+}
+async function loadModel(f){
+ if(training)return log('Stop training before loading a model.','warn');
+ if(!f)return;
+ try{
+  if(new TextDecoder().decode(await f.slice(0,4).arrayBuffer())!=='VAE1')throw Error('Not a .vaemodel file');
+  const hlen=new DataView(await f.slice(4,8).arrayBuffer()).getUint32(0,true);
+  const H=JSON.parse(new TextDecoder().decode(await f.slice(8,8+hlen).arrayBuffer())),base=8+hlen;
+  // validate everything BEFORE touching the current model
+  const c=H.config,F=1+2*c.K,P=c.res*c.res*3,shape={enc:[c.T*P,c.H],mu:[c.H,c.D],lv:[c.H,c.D],d1:[c.D+F,c.Hd],d2:[c.Hd,P]};
+  const inFile=([o,n],sz)=>base+o+n*sz<=f.size;
+  for(const k of MLAY){const s=H.layers&&H.layers[k];if(!s)throw Error('Missing layer '+k);
+   if(s.i!==shape[k][0]||s.o!==shape[k][1])throw Error('Layer shape mismatch: '+k);
+   for(const q of['W','b','mW','vW','mb','vb'])if(s[q]&&!inFile(s[q],4))throw Error('File is truncated')}
+  if(H.clips)for(const cm of H.clips)for(const m of cm)if(!inFile(m,1))throw Error('File is truncated');
+  const rd=async([o,n],T=Float32Array)=>new T(await f.slice(base+o,base+o+n*T.BYTES_PER_ELEMENT).arrayBuffer());
+  log(`Loading ${f.name}…`,'info');$('mSave').disabled=$('mLoad').disabled=true;await yieldUI();
+  // 1. fresh state, then push saved settings through the real UI controls
+  $('resetBtn').click();
+  for(const[id,v]of Object.entries(H.settings)){const el=$('p_'+id);if(!el||(id=='gpu'&&!GPU.ok))continue;
+   if(typeof v=='boolean')el.checked=v;else el.value=v;el.dispatchEvent(new Event('input'));V[id]=v}
+  // 2. build the saved architecture
+  if(!build())throw Error('build() failed');
+  for(const k of Object.keys(c))if(M.c[k]!==c[k])throw Error(`Config mismatch on ${k}: ${M.c[k]} vs ${c[k]}`);
+  // 3. weights (+ optimizer state)
+  for(const k of MLAY){const l=M[k],s=H.layers[k];l.W.set(await rd(s.W));l.b.set(await rd(s.b));
+   if(H.hasAdam){l.mW.set(await rd(s.mW));l.vW.set(await rd(s.vW));l.mb.set(await rd(s.mb));l.vb.set(await rd(s.vb))}}
+  M.t=H.hasAdam?H.adamStep:0;M.ep=H.epochs;
+  M.mus=H.mus?H.mus.map(a=>Float32Array.from(a)):undefined;M.mstd=H.mstd?Float32Array.from(H.mstd):undefined;M.ready=true;
+  lossH.length=0;lossH.push(...H.lossHistory);spark();
+  // 4. clips (replace whatever is currently loaded, if the file carries clips)
+  if(H.clips&&H.clips.length){$('clearBtn').click();
+   for(const cm of H.clips){const fr=[];for(const m of cm)fr.push(await rd(m,Uint8ClampedArray));
+    const clip={fr},th=document.createElement('div'),cv=document.createElement('canvas'),rm=document.createElement('button');
+    th.className='th';cv.className='px';cv.width=cv.height=48;th.appendChild(cv);rm.className='rm';rm.textContent='×';
+    rm.onclick=e=>{e.stopPropagation();clips.splice(clips.indexOf(clip),1);anims=anims.filter(a=>a.el!==cv);th.remove();upd()};
+    th.appendChild(rm);th.style.cursor='pointer';th.title='Click: show model reconstruction of this clip';
+    th.onclick=()=>{if(M&&M.ready){const q=M.c;setZ(M.mu.f(relu(M.enc.f(tensor(fr,q.T,q.res)))))}else log('Train first.','warn')};
+    $('clips').appendChild(th);clips.push(clip);addAnim(cv,fr.length,(x,i)=>x.putImageData(new ImageData(fr[i],48,48),0,0),'clip')}}
+  // 5. UI state
+  pz=H.pz?Float32Array.from(H.pz):Float32Array.from({length:M.c.D},randn);
+  $('dot').className='dot on';$('sSt').textContent='Restored ✓';$('ready').style.display='';$('genBtn').disabled=false;$('trainBtn').textContent='▶ Continue Tuning';
+  $('epLab').textContent=`Epoch ${M.ep}`;$('lossLab').textContent=lossH.length?`Loss: ${lossH[lossH.length-1].toFixed(4)}`:'Loss: —';
+  if(H.lastStats){$('sLo').textContent=H.lastStats.loss;$('sKL').textContent=H.lastStats.kl;$('sRe').textContent=H.lastStats.recon}
+  upd();setZ(H.Z||pz);genBatch();
+  log(`Restored ${(H.paramCount/1e6).toFixed(2)}M params, ${H.epochs} epochs, ${clips.length} clip(s)`,'ok');
+ }catch(e){console.error(e);log('Load failed: '+e.message,'err')}
+ finally{$('mLoad').disabled=false;$('mSave').disabled=!(M&&M.ready)}
+}
+// ── Wiring ──
+const wd=(dz,inp,fn)=>{dz.onclick=()=>inp.click();inp.onchange=e=>fn([...e.target.files]);dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');fn([...e.dataTransfer.files])}};
+wd($('drop'),$('file'),addFiles);wd($('rdrop'),$('rfile'),f=>f[0]&&recon(f[0]));
+$('mSave').onclick=saveModel;$('mLoad').onclick=()=>$('mFile').click();$('mFile').onchange=e=>{loadModel(e.target.files[0]);e.target.value=''};
+$('trainBtn').onclick=train;$('stopBtn').onclick=()=>{stop=true;log('Stop requested…','warn')};$('genBtn').onclick=genBatch;$('intBtn').onclick=()=>interp(false);$('infBtn').onclick=()=>interp(true);
+$('rndBtn').onclick=()=>M&&M.ready?setZ(rndZ()):log('Train first!','warn');
+$('clearBtn').onclick=()=>{clips=[];anims=anims.filter(a=>a.grp!='clip');$('clips').innerHTML='';upd()};
+$('resetBtn').onclick=()=>{stop=true;itok++;imode=null;ib();M=null;Z=null;pz=null;dec=null;lossH=[];anims=anims.filter(a=>a.grp=='clip');$('gg').innerHTML='';LOCK.forEach(id=>$('p_'+id).disabled=false);setRes(V.res);buildSliders(V.dim);for(const id of['sLo','sKL','sRe','sPa','sSp'])$(id).textContent='—';$('sSt').textContent='Untrained';$('ready').style.display='none';$('dot').className='dot';$('fill').style.width='0';$('epLab').textContent='Epoch 0 / 0';$('lossLab').textContent='Loss: —';$('trainBtn').textContent='▶ Train VAE';$('genBtn').disabled=true;$('mSave').disabled=true;$('mLoad').disabled=false;spark();mctx.clearRect(0,0,999,999);training=false;upd();log('Model reset. Ready to train fresh.','warn')};
+setRes(24);buildSliders(8);log('VAE Animation Generator ready','ok');log('Drop GIFs → tune Model/Train/Perf → Train VAE','info');gpuProbe();
+const setTheme=t=>{document.documentElement.dataset.theme=t;$('themeBtn').textContent=t=='dark'?'☀ LIGHT':'🌙 DARK';try{localStorage.setItem('vaeTheme',t)}catch(e){}spark()};
+$('themeBtn').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');setTheme(document.documentElement.dataset.theme||'light');
+</script></body></html>
